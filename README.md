@@ -15,6 +15,11 @@ javac --release 17 -cp ojdbc11-23.9.0.25.07.jar -d out $(find src -name "*.java"
 java -cp "out:ojdbc11-23.9.0.25.07.jar" com.library.Main
 ```
 
+## Running the GUI
+
+- `javac -cp ojdbc11-23.9.0.25.07.jar -d out $(find src -name "*.java")`
+- `java -cp "out:ojdbc11-23.9.0.25.07.jar" com.library.gui.GuiMain`
+
 To enable debug logging of technical SQL/ORA details to `stderr`, set `Main.DEBUG = true` and recompile.
 
 ## Acceptance Checks
