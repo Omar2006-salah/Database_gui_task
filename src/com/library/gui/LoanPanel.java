@@ -37,6 +37,7 @@ public class LoanPanel extends JPanel
     { @Override public boolean isCellEditable(int row, int column) { return false; } };
     final JTable t = new JTable(m);
     final BookPanel books;
+    final JLabel pageLabel = new JLabel("Page 1 of 1");
     final Map<String, JButton> buttons = new HashMap<>();
     final List<SwingWorker<?, ?>> workers = new ArrayList<>();
     List<Loan> loans = new ArrayList<>();
@@ -53,7 +54,7 @@ public class LoanPanel extends JPanel
         loanId.setEditable(false); dueDate.setEditable(false);
         JPanel p = new JPanel(new FlowLayout(FlowLayout.CENTER));
         for (String z : new String[] { "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow", "Return", "Back", "Next" }) { JButton q = new JButton(z); buttons.put(z, q); p.add(q); q.addActionListener(e -> act(z)); }
-        JLabel pageLabel = new JLabel(); p.add(pageLabel);
+        p.add(pageLabel);
         add(f, BorderLayout.NORTH); t.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS); t.setAutoCreateRowSorter(false); add(new JScrollPane(t), BorderLayout.CENTER); add(p, BorderLayout.SOUTH);
         t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) { int row = t.getSelectedRow(); selected = row < 0 ? null : loans.get(page * PAGE_SIZE + row); if (selected != null) fill(selected); updateButtonState(); } });
         DocumentListener dueListener = new DocumentListener() { public void insertUpdate(DocumentEvent e) { computeDue(); } public void removeUpdate(DocumentEvent e) { computeDue(); } public void changedUpdate(DocumentEvent e) { computeDue(); } };
@@ -179,7 +180,7 @@ public class LoanPanel extends JPanel
 
     String status(Loan l) { return l.returnDate() != null ? "RETURNED" : l.dueDate().isBefore(LocalDate.now()) ? "OVERDUE" : "BORROWED"; }
     int pageCount() { return Math.max(1, (loans.size() + PAGE_SIZE - 1) / PAGE_SIZE); }
-    void updatePageLabel(int pages) { Container parent = buttons.get("Next").getParent(); for (Component c : parent.getComponents()) if (c instanceof JLabel) ((JLabel) c).setText("Page " + (page + 1) + " of " + pages); }
+    void updatePageLabel(int pages) { pageLabel.setText("Page " + (page + 1) + " of " + pages); }
     void selectLoan(long id) { for (int i = 0; i < loans.size(); i++) if (loans.get(i).loanId() == id) { page = i / PAGE_SIZE; render(); t.setRowSelectionInterval(i % PAGE_SIZE, i % PAGE_SIZE); return; } throw new BusinessException("Loan not found."); }
     void setBusy(boolean value) { busy = value; updateButtonState(); }
     void updateButtonState()
