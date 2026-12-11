@@ -59,6 +59,7 @@ public class LoanPanel extends JPanel
         t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) { int row = t.getSelectedRow(); selected = row < 0 ? null : loans.get(page * PAGE_SIZE + row); if (selected != null) fill(selected); updateButtonState(); } });
         DocumentListener dueListener = new DocumentListener() { public void insertUpdate(DocumentEvent e) { computeDue(); } public void removeUpdate(DocumentEvent e) { computeDue(); } public void changedUpdate(DocumentEvent e) { computeDue(); } };
         borrowDate.getDocument().addDocumentListener(dueListener); days.getDocument().addDocumentListener(dueListener);
+        book.addActionListener(e -> updateButtonState()); member.addActionListener(e -> updateButtonState());
         startNew(); refresh();
     }
 
