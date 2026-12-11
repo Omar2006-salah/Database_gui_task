@@ -7,9 +7,8 @@ import com.library.model.Member;
 import com.library.service.BookService;
 import com.library.service.LoanService;
 import com.library.service.MemberService;
+
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
@@ -20,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
@@ -27,166 +27,583 @@ import java.util.function.Consumer;
 public class LoanPanel extends JPanel
 {
     private static final int PAGE_SIZE = 10;
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
+    private static final int LOAN_DAYS = 14;
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
+
     final LoanService s = new LoanService();
     final BookService bs = new BookService();
     final MemberService ms = new MemberService();
-    final JTextField loanId = new JTextField(), borrowDate = new JTextField(), days = new JTextField("14"), dueDate = new JTextField(), returnDate = new JTextField();
-    final JComboBox<String> book = new JComboBox<>(), member = new JComboBox<>();
-    final DefaultTableModel m = new DefaultTableModel(new Object[] { "Loan ID", "Book ISBN", "Member ID", "Borrow Date", "Due Date", "Return Date", "Status" }, 0)
-    { @Override public boolean isCellEditable(int row, int column) { return false; } };
+
+    final JTextField loanId = new JTextField();
+    final JTextField borrowDate = new JTextField();
+    final JTextField dueDate = new JTextField();
+    final JTextField returnDate = new JTextField();
+    final JComboBox<String> book = new JComboBox<>();
+    final JComboBox<String> member = new JComboBox<>();
+
+    final DefaultTableModel m = new DefaultTableModel(
+            new Object[] { "Loan ID", "Book ISBN", "Member ID", "Borrow Date", "Due Date", "Return Date", "Status" }, 0)
+    {
+        @Override
+        public boolean isCellEditable(int row, int column)
+        {
+            return false;
+        }
+    };
     final JTable t = new JTable(m);
     final BookPanel books;
     final JLabel pageLabel = new JLabel("Page 1 of 1");
     final Map<String, JButton> buttons = new HashMap<>();
     final List<SwingWorker<?, ?>> workers = new ArrayList<>();
+
     List<Loan> loans = new ArrayList<>();
     Loan selected;
     int page;
-    boolean busy, newMode;
+    boolean busy;
+    boolean rendering;
 
     public LoanPanel(BookPanel b)
     {
-        books = b; setLayout(new BorderLayout());
-        JPanel f = new JPanel(new GridBagLayout());
-        Object[][] fields = { { "Loan ID", loanId }, { "Book", book }, { "Member", member }, { "Borrow date", borrowDate }, { "Loan days", days }, { "Due date", dueDate }, { "Return date", returnDate } };
-        for (int i = 0; i < fields.length; i++) { JLabel label = new JLabel((String) fields[i][0]); label.setHorizontalAlignment(SwingConstants.LEFT); f.add(label, formConstraints(i, 0, false)); f.add((Component) fields[i][1], formConstraints(i, 1, true)); }
-        loanId.setEditable(false); dueDate.setEditable(false);
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        for (String z : new String[] { "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow", "Return", "Back", "Next" }) { JButton q = new JButton(z); buttons.put(z, q); p.add(q); q.addActionListener(e -> act(z)); }
-        p.add(pageLabel);
-        add(f, BorderLayout.NORTH); t.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS); t.setAutoCreateRowSorter(false); add(new JScrollPane(t), BorderLayout.CENTER); add(p, BorderLayout.SOUTH);
-        t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) { int row = t.getSelectedRow(); selected = row < 0 ? null : loans.get(page * PAGE_SIZE + t.convertRowIndexToModel(row)); if (selected != null) fill(selected); updateButtonState(); } });
-        DocumentListener dueListener = new DocumentListener() { public void insertUpdate(DocumentEvent e) { computeDue(); } public void removeUpdate(DocumentEvent e) { computeDue(); } public void changedUpdate(DocumentEvent e) { computeDue(); } };
-        borrowDate.getDocument().addDocumentListener(dueListener); days.getDocument().addDocumentListener(dueListener);
-        book.addActionListener(e -> updateButtonState()); member.addActionListener(e -> updateButtonState());
-        startNew(); refresh();
+        books = b;
+        setLayout(new BorderLayout());
+
+        JPanel form = new JPanel(new GridBagLayout());
+        String[] labels = { "Loan ID", "Book", "Member", "Borrow date", "Due date", "Return date" };
+        Component[] fields = { loanId, book, member, borrowDate, dueDate, returnDate };
+        for (int i = 0; i < fields.length; i++)
+        {
+            JLabel label = new JLabel(labels[i]);
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            form.add(label, formConstraints(i, 0, false));
+            form.add(fields[i], formConstraints(i, 1, true));
+        }
+        loanId.setEditable(false);
+
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        String[] actions = { "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow" , "Back", "Next" };
+        for (String z : actions)
+        {
+            JButton q = new JButton(z);
+            buttons.put(z, q);
+            bar.add(q);
+            q.addActionListener(e -> act(z));
+        }
+        bar.add(pageLabel);
+
+        t.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        t.setAutoCreateRowSorter(false);
+
+        add(form, BorderLayout.NORTH);
+        add(new JScrollPane(t), BorderLayout.CENTER);
+        add(bar, BorderLayout.SOUTH);
+
+        t.getSelectionModel().addListSelectionListener(e ->
+        {
+            if (e.getValueIsAdjusting() || rendering) return;
+            int row = t.getSelectedRow();
+            selected = row < 0 ? null : loans.get(page * PAGE_SIZE + t.convertRowIndexToModel(row));
+            if (selected != null) fill(selected);
+            updateButtonState();
+        });
+
+        startNew();
+        refresh(null);
     }
 
     GridBagConstraints formConstraints(int row, int column, boolean field)
-    { GridBagConstraints c = new GridBagConstraints(); c.gridx = column; c.gridy = row; c.insets = new Insets(4, 6, 4, 6); c.anchor = GridBagConstraints.WEST; if (field) { c.fill = GridBagConstraints.HORIZONTAL; c.weightx = 1.0; } return c; }
+    {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = column;
+        c.gridy = row;
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        if (field)
+        {
+            c.fill = GridBagConstraints.HORIZONTAL;
+            c.weightx = 1.0;
+        }
+        return c;
+    }
 
-    String val(JComboBox<String> c) { String v = (String) c.getSelectedItem(); return v == null ? "" : v.split(" - ", 2)[0].trim(); }
+    String val(JComboBox<String> c)
+    {
+        String v = (String) c.getSelectedItem();
+        return v == null ? "" : v.split(" - ", 2)[0].trim();
+    }
+
+    // ---------- actions ----------
 
     void act(String z)
     {
         if (busy && !z.equals("New")) return;
         try
         {
-            if (z.equals("New")) startNew();
-            else if (z.equals("Refresh")) { setBusy(true); refresh(() -> setBusy(false)); }
-            else if (z.equals("Add")) addLoan(); else if (z.equals("Update")) updateLoan(); else if (z.equals("Delete")) deleteLoan(); else if (z.equals("Borrow")) borrowLoan(); else if (z.equals("Return")) returnLoan(); else if (z.equals("Find by ID")) findLoan();
-            else if (z.equals("Back") && page > 0) { page--; render(); } else if (z.equals("Next") && page + 1 < pageCount()) { page++; render(); }
+            switch (z)
+            {
+                case "New" -> startNew();
+                case "Refresh" ->
+                {
+                    setBusy(true);
+                    refresh(() -> setBusy(false));
+                }
+                case "Add", "Borrow" -> borrowLoan();
+                case "Update" -> updateLoan();
+                case "Delete" -> deleteLoan();
+                case "Return" -> returnLoan();
+                case "Find by ID" -> findLoan();
+                case "Back" ->
+                {
+                    if (page > 0)
+                    {
+                        page--;
+                        render();
+                    }
+                }
+                case "Next" ->
+                {
+                    if (page + 1 < pageCount())
+                    {
+                        page++;
+                        render();
+                    }
+                }
+                default -> { }
+            }
         }
-        catch (Exception e) { GuiErrors.show(this, e); }
+        catch (Exception e)
+        {
+            GuiErrors.show(this, e);
+        }
     }
 
     void startNew()
-    { selected = null; newMode = true; t.clearSelection(); loanId.setText(""); book.setSelectedIndex(-1); member.setSelectedIndex(-1); borrowDate.setText(format(LocalDate.now())); days.setText("14"); returnDate.setText(""); dueDate.setEditable(false); computeDue(); updateButtonState(); }
-
-    void fill(Loan l)
-    { newMode = false; loanId.setText(String.valueOf(l.loanId())); select(book, l.bookIsbn()); select(member, String.valueOf(l.memberId())); borrowDate.setText(format(l.borrowDate())); dueDate.setText(format(l.dueDate())); returnDate.setText(format(l.returnDate())); days.setText(l.borrowDate() == null || l.dueDate() == null ? "" : String.valueOf(java.time.temporal.ChronoUnit.DAYS.between(l.borrowDate(), l.dueDate()))); dueDate.setEditable(true); updateButtonState(); }
-
-    void select(JComboBox<String> c, String value)
-    { for (int i = 0; i < c.getItemCount(); i++) if (c.getItemAt(i).startsWith(value + " -") || c.getItemAt(i).equals(value)) { c.setSelectedIndex(i); return; } c.setSelectedIndex(-1); }
-
-    void computeDue()
-    { if (!newMode || !dueDate.isEditable()) try { dueDate.setText(format(parseDate(borrowDate.getText()).plusDays(parseDays(days.getText())))); } catch (RuntimeException e) { dueDate.setText(""); } }
-
-    ParsedLoan validateForm(boolean add)
     {
-        String isbn = val(book), memberText = val(member); if (isbn.isBlank()) throw new BusinessException("Choose a book."); if (memberText.isBlank()) throw new BusinessException("Choose a member.");
-        int loanDays = parseDays(days.getText()); LocalDate borrow = parseDate(borrowDate.getText()), due = parseDate(dueDate.getText());
-        if (borrow.isAfter(LocalDate.now())) throw new BusinessException("Borrow date cannot be in the future."); if (due.isBefore(borrow)) throw new BusinessException("Due date cannot be before borrow date.");
-        LocalDate returned = returnDate.getText().trim().isEmpty() ? null : parseDate(returnDate.getText()); if (returned != null && returned.isBefore(borrow)) throw new BusinessException("Return date cannot be before borrow date."); if (returned != null && returned.isAfter(LocalDate.now())) throw new BusinessException("Return date cannot be in the future.");
-        if (add && returned != null) throw new BusinessException("Adding an already returned loan is not supported by the loan service."); return new ParsedLoan(isbn, Long.parseLong(memberText), borrow, due, returned, loanDays);
+        selected = null;
+        t.clearSelection();
+        loanId.setText("");
+        borrowDate.setText(format(LocalDate.now()));
+        dueDate.setText(format(LocalDate.now().plusDays(LOAN_DAYS)));
+        returnDate.setText("");
+        setFormEditable(true);
+        updateButtonState();
     }
 
-    int parseDays(String value)
-    { if (value == null || value.trim().isEmpty()) throw new BusinessException("Enter the number of loan days."); try { int n = Integer.parseInt(value.trim()); if (n < 1 || n > 365) throw new BusinessException("Loan days must be between 1 and 365."); return n; } catch (NumberFormatException e) { throw new BusinessException("Enter a whole number of loan days."); } }
-
-    LocalDate parseDate(String value)
-    { try { if (value == null || !value.matches("\\d{4}-\\d{2}-\\d{2}")) throw new DateTimeParseException("format", value, 0); return LocalDate.parse(value, DATE_FORMAT); } catch (DateTimeParseException e) { throw new BusinessException("Dates must use yyyy-MM-dd format."); } }
-    String format(LocalDate value) { return value == null ? "" : DATE_FORMAT.format(value); }
-
-    void addLoan()
+    void fill(Loan l)
     {
-        ParsedLoan p = validateForm(true); runWorker(() -> { long id = s.borrow(p.isbn(), p.memberId()); if (!p.borrow().equals(LocalDate.now()) || !p.due().equals(LocalDate.now().plusDays(14))) s.update(new Loan(id, p.isbn(), p.memberId(), p.borrow(), p.due(), null)); return null; }, ignored -> selected = null, true);
+        loanId.setText(String.valueOf(l.loanId()));
+        select(book, l.bookIsbn());
+        select(member, String.valueOf(l.memberId()));
+        borrowDate.setText(format(l.borrowDate()));
+        dueDate.setText(format(l.dueDate()));
+        returnDate.setText(format(l.returnDate()));
+        setFormEditable(true);
+        updateButtonState();
+    }
+
+    void setFormEditable(boolean editable)
+    {
+        book.setEnabled(editable);
+        member.setEnabled(editable);
+        borrowDate.setEditable(editable);
+        dueDate.setEditable(editable);
+        returnDate.setEditable(editable);
+    }
+
+    void select(JComboBox<String> c, String value)
+    {
+        for (int i = 0; i < c.getItemCount(); i++)
+        {
+            String item = c.getItemAt(i);
+            if (item.equals(value) || item.startsWith(value + " -"))
+            {
+                c.setSelectedIndex(i);
+                return;
+            }
+        }
+        c.setSelectedIndex(-1);
+    }
+
+    // ---------- validation ----------
+
+    String requireBook()
+    {
+        String isbn = val(book);
+        if (isbn.isBlank())
+        {
+            throw new BusinessException(book.getItemCount() == 0 ? "No books available." : "Choose a book.");
+        }
+        return isbn;
+    }
+
+    long requireMember()
+    {
+        String text = val(member);
+        if (text.isBlank())
+        {
+            throw new BusinessException(member.getItemCount() == 0 ? "No members available." : "Choose a member.");
+        }
+        return Long.parseLong(text);
+    }
+
+    LocalDate parseDate(String value, String label)
+    {
+        try
+        {
+            return LocalDate.parse(value == null ? "" : value.trim(), DATE_FORMAT);
+        }
+        catch (DateTimeParseException e)
+        {
+            throw new BusinessException(label + " must use yyyy-MM-dd format.");
+        }
+    }
+
+    void checkDates(LocalDate borrow, LocalDate due, LocalDate returned)
+    {
+        if (borrow.isAfter(due))
+        {
+            throw new BusinessException("Due date must be after borrow date.");
+        }
+        if (returned != null)
+        {
+            if (returned.isBefore(borrow))
+            {
+                throw new BusinessException("Return date cannot be before borrow.");
+            }
+        }
+    }
+
+    String format(LocalDate value)
+    {
+        return value == null ? "" : DATE_FORMAT.format(value);
+    }
+
+    // ---------- Borrow / Update / Delete / Return ----------
+
+    void borrowLoan()
+    {
+        final String isbn = requireBook();
+        final long memberId = requireMember();
+        runWorker(() ->
+        {
+            s.borrow(isbn, memberId);
+            return null;
+        }, ignored -> startNew(), true);
     }
 
     void updateLoan()
     {
-        if (selected == null) { JOptionPane.showMessageDialog(this, "Select a loan first."); return; }
-        ParsedLoan p = validateForm(false); Loan old = selected;
-        if (old.returnDate() == null && (!old.bookIsbn().equals(p.isbn()) || !old.memberId().equals(p.memberId()))) throw new BusinessException("Return the loan before changing its book or member.");
-        if (old.returnDate() != null && p.returned() == null) throw new BusinessException("Cannot reopen a returned loan.");
-        runWorker(() -> { s.update(new Loan(old.loanId(), p.isbn(), p.memberId(), p.borrow(), p.due(), p.returned())); return null; }, ignored -> {}, false);
+        if (selected == null)
+        {
+            info("Select a loan first.");
+            return;
+        }
+        final long loanIdValue = selected.loanId();
+        final String isbn = requireBook();
+        final long memberId = requireMember();
+        LocalDate borrow = parseDate(borrowDate.getText(), "Borrow date");
+        LocalDate due = parseDate(dueDate.getText(), "Due date");
+        String returnText = returnDate.getText().trim();
+        LocalDate returned = returnText.isEmpty() ? null : parseDate(returnText, "Return date");
+
+        checkDates(borrow, due, returned);
+
+        if (selected.returnDate() != null && returned == null)
+        {
+            throw new BusinessException("Cannot reopen a returned loan.");
+        }
+
+        final Loan updated = new Loan(loanIdValue, isbn, memberId, borrow, due, returned);
+        boolean returnedNow = selected.returnDate() == null && returned != null;
+        runWorker(() ->
+        {
+            s.update(updated);
+            return null;
+        }, ignored -> { }, returnedNow);
     }
 
     void deleteLoan()
     {
-        if (selected == null) { JOptionPane.showMessageDialog(this, "Select a loan first."); return; } if (selected.returnDate() == null) { JOptionPane.showMessageDialog(this, "Return the book before deleting this loan."); return; }
-        if (JOptionPane.showConfirmDialog(this, "Delete this loan?", "Confirm delete", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return; final long id = selected.loanId();
-        runWorker(() -> { Loan current; try { current = s.findById(id); } catch (BusinessException e) { throw new BusinessException("This loan no longer exists."); } if (current.returnDate() == null) throw new BusinessException("Return the book before deleting this loan."); s.delete(id); return null; }, ignored -> selected = null, false);
-    }
+        if (selected == null)
+        {
+            info("Select a loan first.");
+            return;
+        }
+        if (selected.returnDate() == null)
+        {
+            info("Return the book before deleting this loan.");
+            return;
+        }
+        int answer = JOptionPane.showConfirmDialog(this, "Delete this loan?", "Confirm delete", JOptionPane.YES_NO_OPTION);
+        if (answer != JOptionPane.YES_OPTION) return;
 
-    void borrowLoan()
-    {
-        if (book.getSelectedItem() == null) throw new BusinessException("No books available."); if (member.getSelectedItem() == null) throw new BusinessException("No members available.");
-        borrowDate.setText(format(LocalDate.now())); dueDate.setText(format(LocalDate.now().plusDays(parseDays(days.getText())))); returnDate.setText(""); ParsedLoan p = validateForm(false);
-        runWorker(() -> { long id = s.borrow(p.isbn(), p.memberId()); if (p.loanDays() != 14) s.update(new Loan(id, p.isbn(), p.memberId(), LocalDate.now(), p.due(), null)); return null; }, ignored -> {}, true);
+        final long id = selected.loanId();
+        runWorker(() ->
+        {
+            s.delete(id);
+            return null;
+        }, ignored -> selected = null, false);
     }
 
     void returnLoan()
     {
-        if (selected == null) { JOptionPane.showMessageDialog(this, "Select a loan first."); return; } if (selected.returnDate() != null) { JOptionPane.showMessageDialog(this, "This loan is already returned."); return; } final long id = selected.loanId();
-        runWorker(() -> { s.returnLoan(id); return null; }, ignored -> {}, true);
+        if (selected == null)
+        {
+            info("Select a loan first.");
+            return;
+        }
+        if (selected.returnDate() != null)
+        {
+            info("This loan is already returned.");
+            return;
+        }
+        final long id = selected.loanId();
+        runWorker(() ->
+        {
+            s.returnLoan(id);
+            return null;
+        }, ignored -> { }, true);
     }
+
+    // ---------- Find ----------
 
     void findLoan()
     {
-        String text = JOptionPane.showInputDialog(this, "Loan ID"); if (text == null) return; final long id; try { id = Long.parseLong(text.trim()); } catch (NumberFormatException e) { JOptionPane.showMessageDialog(this, "Enter a valid loan ID number."); return; }
-        runWorker(() -> { if (id <= 0) throw new BusinessException("Loan not found."); return s.findById(id); }, found -> { selected = found; page = loans.stream().filter(l -> l.loanId().equals(found.loanId())).findFirst().map(loans::indexOf).orElse(0) / PAGE_SIZE; }, false);
+        String text = JOptionPane.showInputDialog(this, "Loan ID");
+        if (text == null) return;
+
+        final long id;
+        try
+        {
+            id = Long.parseLong(text.trim());
+        }
+        catch (NumberFormatException e)
+        {
+            info("Enter a valid loan ID number.");
+            return;
+        }
+        if (id <= 0)
+        {
+            info("Loan not found.");
+            return;
+        }
+        runWorker(() -> s.findById(id), this::focusLoan, false);
     }
+
+    void focusLoan(Loan target)
+    {
+        for (int i = 0; i < loans.size(); i++)
+        {
+            if (Objects.equals(loans.get(i).loanId(), target.loanId()))
+            {
+                selected = loans.get(i);
+                page = i / PAGE_SIZE;
+                render();
+                fill(selected);
+                return;
+            }
+        }
+        info("Loan not found.");
+    }
+
+    // ---------- workers ----------
 
     <T> void runWorker(Callable<T> task, Consumer<T> success, boolean refreshBooks)
     {
-        setBusy(true); SwingWorker<T, Void> worker = new SwingWorker<>()
+        setBusy(true);
+        SwingWorker<T, Void> worker = new SwingWorker<T, Void>()
         {
-            protected T doInBackground() throws Exception { return task.call(); }
+            @Override
+            protected T doInBackground() throws Exception
+            {
+                return task.call();
+            }
+
+            @Override
             protected void done()
-            { workers.remove(this); try { T result = get(); success.accept(result); if (refreshBooks) books.refresh(); refresh(() -> setBusy(false)); } catch (ExecutionException e) { GuiErrors.show(LoanPanel.this, e.getCause() == null ? e : e.getCause()); setBusy(false); } catch (Exception e) { GuiErrors.show(LoanPanel.this, e); setBusy(false); } }
-        }; workers.add(worker); worker.execute();
+            {
+                workers.remove(this);
+                try
+                {
+                    T result = get();
+                    success.accept(result);
+                    if (refreshBooks) books.refresh();
+                    refresh(() -> setBusy(false));
+                }
+                catch (ExecutionException e)
+                {
+                    GuiErrors.show(LoanPanel.this, unwrap(e));
+                    setBusy(false);
+                }
+                catch (Exception e)
+                {
+                    GuiErrors.show(LoanPanel.this, e);
+                    setBusy(false);
+                }
+            }
+        };
+        workers.add(worker);
+        worker.execute();
     }
 
-    void refresh() { setBusy(true); refresh(() -> setBusy(false)); }
     void refresh(Runnable finished)
     {
-        SwingWorker<RefreshData, Void> worker = new SwingWorker<>()
+        SwingWorker<RefreshData, Void> worker = new SwingWorker<RefreshData, Void>()
         {
-            protected RefreshData doInBackground() { return new RefreshData(s.findAll(), bs.findAll(), ms.findAll()); }
+            @Override
+            protected RefreshData doInBackground()
+            {
+                return new RefreshData(s.findAll(), bs.findAll(), ms.findAll());
+            }
+
+            @Override
             protected void done()
-            { workers.remove(this); try { RefreshData data = get(); loans = data.loans; render(); String oldBook = val(book), oldMember = val(member); book.removeAllItems(); for (Book b : data.books) book.addItem(b.isbn() + " - " + b.bookTitle()); select(book, oldBook); member.removeAllItems(); for (Member x : data.members) member.addItem(x.memberId() + " - " + x.memberName()); select(member, oldMember); updateButtonState(); if (finished != null) finished.run(); } catch (ExecutionException e) { GuiErrors.show(LoanPanel.this, e.getCause() == null ? e : e.getCause()); if (finished != null) finished.run(); } catch (Exception e) { GuiErrors.show(LoanPanel.this, e); if (finished != null) finished.run(); } }
-        }; workers.add(worker); worker.execute();
+            {
+                workers.remove(this);
+                try
+                {
+                    RefreshData data = get();
+                    loans = data.loans();
+                    fillCombos(data);
+                    render();
+                }
+                catch (ExecutionException e)
+                {
+                    GuiErrors.show(LoanPanel.this, unwrap(e));
+                }
+                catch (Exception e)
+                {
+                    GuiErrors.show(LoanPanel.this, e);
+                }
+                finally
+                {
+                    if (finished != null) finished.run();
+                }
+            }
+        };
+        workers.add(worker);
+        worker.execute();
     }
+
+    public void refresh()
+    {
+        refresh(null);
+    }
+
+    void fillCombos(RefreshData data)
+    {
+        String oldBook = val(book);
+        String oldMember = val(member);
+
+        book.removeAllItems();
+        for (Book b : data.books())
+        {
+            book.addItem(b.isbn() + " - " + b.bookTitle());
+        }
+        select(book, oldBook);
+
+        member.removeAllItems();
+        for (Member x : data.members())
+        {
+            member.addItem(x.memberId() + " - " + x.memberName());
+        }
+        select(member, oldMember);
+    }
+
+    // ---------- table and paging ----------
 
     void render()
     {
-        if (selected != null && loans.stream().noneMatch(l -> l.loanId().equals(selected.loanId()))) selected = null;
-        int pages = pageCount(); page = Math.max(0, Math.min(page, pages - 1)); m.setRowCount(0); int from = page * PAGE_SIZE, to = Math.min(from + PAGE_SIZE, loans.size());
-        for (int i = from; i < to; i++) { Loan l = loans.get(i); m.addRow(new Object[] { l.loanId(), l.bookIsbn(), l.memberId(), format(l.borrowDate()), format(l.dueDate()), format(l.returnDate()), status(l) }); }
-        if (selected != null) for (int i = from; i < to; i++) if (loans.get(i).loanId().equals(selected.loanId())) { t.setRowSelectionInterval(i - from, i - from); break; }
-        updatePageLabel(pages); updateButtonState();
+        Object keep = selected == null ? null : selected.loanId();
+        int pages = pageCount();
+        page = Math.max(0, Math.min(page, pages - 1));
+        int from = page * PAGE_SIZE;
+        int to = Math.min(from + PAGE_SIZE, loans.size());
+
+        rendering = true;
+        try
+        {
+            m.setRowCount(0);
+            selected = null;
+            for (int i = from; i < to; i++)
+            {
+                Loan l = loans.get(i);
+                m.addRow(new Object[] {
+                        l.loanId(), l.bookIsbn(), l.memberId(),
+                        format(l.borrowDate()), format(l.dueDate()), format(l.returnDate()), status(l)
+                });
+            }
+            if (keep != null)
+            {
+                for (int i = from; i < to; i++)
+                {
+                    if (Objects.equals(loans.get(i).loanId(), keep))
+                    {
+                        selected = loans.get(i);
+                        t.setRowSelectionInterval(i - from, i - from);
+                        break;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            rendering = false;
+        }
+
+        pageLabel.setText("Page " + (page + 1) + " of " + pages);
+        updateButtonState();
     }
 
-    String status(Loan l) { return l.returnDate() != null ? "RETURNED" : l.dueDate().isBefore(LocalDate.now()) ? "OVERDUE" : "BORROWED"; }
-    int pageCount() { return Math.max(1, (loans.size() + PAGE_SIZE - 1) / PAGE_SIZE); }
-    void updatePageLabel(int pages) { pageLabel.setText("Page " + (page + 1) + " of " + pages); }
-    void selectLoan(long id) { for (int i = 0; i < loans.size(); i++) if (loans.get(i).loanId() == id) { page = i / PAGE_SIZE; render(); t.setRowSelectionInterval(i % PAGE_SIZE, i % PAGE_SIZE); return; } throw new BusinessException("Loan not found."); }
-    void setBusy(boolean value) { busy = value; updateButtonState(); }
-    void updateButtonState()
-    { for (JButton b : buttons.values()) b.setEnabled(!busy); if (busy) return; buttons.get("Add").setEnabled(book.getSelectedItem() != null && member.getSelectedItem() != null); buttons.get("Borrow").setEnabled(book.getSelectedItem() != null && member.getSelectedItem() != null); buttons.get("Update").setEnabled(selected != null); buttons.get("Delete").setEnabled(selected != null); buttons.get("Return").setEnabled(selected != null && selected.returnDate() == null); buttons.get("Back").setEnabled(page > 0); buttons.get("Next").setEnabled(page + 1 < pageCount()); }
+    String status(Loan l)
+    {
+        if (l.returnDate() != null) return "RETURNED";
+        if (l.dueDate().isBefore(LocalDate.now())) return "OVERDUE";
+        return "BORROWED";
+    }
 
-    record ParsedLoan(String isbn, long memberId, LocalDate borrow, LocalDate due, LocalDate returned, int loanDays) {}
+    int pageCount()
+    {
+        return Math.max(1, (loans.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+    }
+
+    // ---------- state ----------
+
+    void setBusy(boolean value)
+    {
+        busy = value;
+        updateButtonState();
+    }
+
+    void updateButtonState()
+    {
+        for (JButton b : buttons.values())
+        {
+            b.setEnabled(!busy);
+        }
+        if (busy) return;
+
+        boolean isNew = selected == null;
+        boolean canPick = book.getItemCount() > 0 && member.getItemCount() > 0;
+        buttons.get("Borrow").setEnabled(isNew && canPick);
+        buttons.get("Add").setEnabled(isNew && canPick);
+        buttons.get("Update").setEnabled(selected != null);
+        buttons.get("Delete").setEnabled(selected != null);
+        buttons.get("Back").setEnabled(page > 0);
+        buttons.get("Next").setEnabled(page + 1 < pageCount());
+    }
+
+    // ---------- helpers ----------
+
+    void info(String message)
+    {
+        JOptionPane.showMessageDialog(this, message);
+    }
+
+    static Exception unwrap(ExecutionException e)
+    {
+        return e.getCause() instanceof Exception cause ? cause : e;
+    }
+
     record RefreshData(List<Loan> loans, List<Book> books, List<Member> members) {}
 }

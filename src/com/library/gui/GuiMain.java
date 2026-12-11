@@ -5,6 +5,7 @@ public final class GuiMain
 {
     private GuiMain()
     {
+
     }
 
     public static void main(String[] a)
