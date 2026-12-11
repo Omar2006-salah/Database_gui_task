@@ -89,6 +89,38 @@ public class MemberDao
         return list;
     }
 
+    public List < Member > findAll(int limit, int offset) throws SQLException
+    {
+        String sql = "SELECT MEMBER_ID, MEMBER_NAME, EMAIL, PHONE, ADDRESS, JOIN_DATE, STATUS " +
+                     "FROM MEMBERS ORDER BY MEMBER_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        List < Member > list = new ArrayList < > ();
+        try(Connection con = DbConnection.get();
+        PreparedStatement ps = con.prepareStatement(sql))
+        {
+            ps.setInt(1, offset);
+            ps.setInt(2, limit);
+            try(ResultSet rs = ps.executeQuery())
+            {
+                while(rs.next())
+                {
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public int countAll() throws SQLException
+    {
+        String sql = "SELECT COUNT(*) FROM MEMBERS";
+        try(Connection con = DbConnection.get();
+        PreparedStatement ps = con.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery())
+        {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
     public boolean update(Member member) throws SQLException
     {
         String sql = "UPDATE MEMBERS SET MEMBER_NAME = ?, EMAIL = ?, PHONE = ?, ADDRESS = ?, STATUS = ? " + "WHERE MEMBER_ID = ?";

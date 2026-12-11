@@ -20,6 +20,16 @@ public class CategoryService
         return s.listCategories();
     }
 
+    public List < Category > findAll(int limit, int offset)
+    {
+        return s.listCategories(limit, offset);
+    }
+
+    public int countAll()
+    {
+        return s.countCategories();
+    }
+
     public void update(Category c)
     {
         s.updateCategory(c);

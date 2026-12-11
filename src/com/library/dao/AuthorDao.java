@@ -79,6 +79,37 @@ public class AuthorDao
         return list;
     }
 
+    public List < Author > findAll(int limit, int offset) throws SQLException
+    {
+        String sql = "SELECT AUTHOR_ID, AUTHOR_NAME, COUNTRY, BIRTH_DATE FROM AUTHORS ORDER BY AUTHOR_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        List < Author > list = new ArrayList < > ();
+        try(Connection con = DbConnection.get();
+        PreparedStatement ps = con.prepareStatement(sql))
+        {
+            ps.setInt(1, offset);
+            ps.setInt(2, limit);
+            try(ResultSet rs = ps.executeQuery())
+            {
+                while(rs.next())
+                {
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public int countAll() throws SQLException
+    {
+        String sql = "SELECT COUNT(*) FROM AUTHORS";
+        try(Connection con = DbConnection.get();
+        PreparedStatement ps = con.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery())
+        {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
     public boolean update(Author author) throws SQLException
     {
         String sql = "UPDATE AUTHORS SET AUTHOR_NAME = ?, COUNTRY = ?, BIRTH_DATE = ? WHERE AUTHOR_ID = ?";

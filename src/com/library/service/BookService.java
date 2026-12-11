@@ -20,6 +20,16 @@ public class BookService
         return service.listBooks();
     }
 
+    public List < Book > findAll(int limit, int offset)
+    {
+        return service.listBooks(limit, offset);
+    }
+
+    public int countAll()
+    {
+        return service.countBooks();
+    }
+
     public void update(Book book)
     {
         service.updateBook(book);
