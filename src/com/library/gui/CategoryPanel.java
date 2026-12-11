@@ -101,16 +101,9 @@ public class CategoryPanel extends JPanel
 
     int readPageSize()
     {
-        try
-        {
-            int size = Integer.parseInt(pageSizeField.getText().trim());
-            if(size < 1) throw new BusinessException("Page size must be at least 1.");
-            return size;
-        }
-        catch(NumberFormatException e)
-        {
-            throw new BusinessException("Page size must be a valid integer >= 1.");
-        }
+        int size = GuiValidation.parseInt(pageSizeField.getText(), "Page size");
+        if(size < 1) throw new BusinessException("Page size must be at least 1.");
+        return size;
     }
 
     void act(String z)
@@ -132,14 +125,22 @@ public class CategoryPanel extends JPanel
                 pageSize = newSize;
                 refresh();
             }
-            else if(z.equals("Add")) work(() -> s.add(new Category(null, name.getText(), desc.getText())));
-            else if(z.equals("Update") && x != null) work(() -> s.update(new Category(x.categoryId(), name.getText(), desc.getText())));
+            else if(z.equals("Add"))
+            {
+                String categoryName = GuiValidation.requireNonBlank(name.getText(), "Category name");
+                work(() -> s.add(new Category(null, categoryName, desc.getText())));
+            }
+            else if(z.equals("Update") && x != null)
+            {
+                String categoryName = GuiValidation.requireNonBlank(name.getText(), "Category name");
+                work(() -> s.update(new Category(x.categoryId(), categoryName, desc.getText())));
+            }
             else if(z.equals("Delete") && x != null) work(() -> s.delete(x.categoryId()));
             else if(z.equals("Find by ID"))
             {
                 String input = JOptionPane.showInputDialog(this, "Category ID");
                 if(input == null) return;
-                long searchId = Long.parseLong(input.trim());
+                long searchId = GuiValidation.parseLong(input, "Category ID");
                 setPaginationEnabled(false);
                 new SwingWorker<Category, Void>()
                 {

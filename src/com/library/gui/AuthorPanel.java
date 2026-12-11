@@ -108,16 +108,9 @@ public class AuthorPanel extends JPanel
 
     int readPageSize()
     {
-        try
-        {
-            int size = Integer.parseInt(pageSizeField.getText().trim());
-            if(size < 1) throw new BusinessException("Page size must be at least 1.");
-            return size;
-        }
-        catch(NumberFormatException e)
-        {
-            throw new BusinessException("Page size must be a valid integer >= 1.");
-        }
+        int size = GuiValidation.parseInt(pageSizeField.getText(), "Page size");
+        if(size < 1) throw new BusinessException("Page size must be at least 1.");
+        return size;
     }
 
     void act(String x)
@@ -142,11 +135,15 @@ public class AuthorPanel extends JPanel
             }
             else if(x.equals("Add"))
             {
-                work(() -> s.add(new Author(null, name.getText(), country.getText(), date.getText().isBlank() ? null : LocalDate.parse(date.getText()))));
+                String authorName = GuiValidation.requireNonBlank(name.getText(), "Author name");
+                LocalDate birthDate = GuiValidation.parseOptionalDate(date.getText(), "Birth date");
+                work(() -> s.add(new Author(null, authorName, country.getText(), birthDate)));
             }
             else if(x.equals("Update") && loaded != null)
             {
-                work(() -> s.update(new Author(loaded.authorId(), name.getText(), country.getText(), date.getText().isBlank() ? null : LocalDate.parse(date.getText()))));
+                String authorName = GuiValidation.requireNonBlank(name.getText(), "Author name");
+                LocalDate birthDate = GuiValidation.parseOptionalDate(date.getText(), "Birth date");
+                work(() -> s.update(new Author(loaded.authorId(), authorName, country.getText(), birthDate)));
             }
             else if(x.equals("Delete") && loaded != null)
             {
@@ -156,7 +153,7 @@ public class AuthorPanel extends JPanel
             {
                 String input = JOptionPane.showInputDialog(this, "Author ID");
                 if(input == null) return;
-                long searchId = Long.parseLong(input.trim());
+                long searchId = GuiValidation.parseLong(input, "Author ID");
                 setPaginationEnabled(false);
                 new SwingWorker<Author, Void>()
                 {

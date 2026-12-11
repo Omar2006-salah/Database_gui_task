@@ -149,16 +149,9 @@ public class LoanPanel extends JPanel
 
     int readPageSize()
     {
-        try
-        {
-            int size = Integer.parseInt(pageSizeField.getText().trim());
-            if (size < 1) throw new BusinessException("Page size must be at least 1.");
-            return size;
-        }
-        catch (NumberFormatException e)
-        {
-            throw new BusinessException("Page size must be a valid integer >= 1.");
-        }
+        int size = GuiValidation.parseInt(pageSizeField.getText(), "Page size");
+        if (size < 1) throw new BusinessException("Page size must be at least 1.");
+        return size;
     }
 
     void act(String z)

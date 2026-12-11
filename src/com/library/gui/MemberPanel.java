@@ -101,16 +101,9 @@ public class MemberPanel extends JPanel
 
     int readPageSize()
     {
-        try
-        {
-            int size = Integer.parseInt(pageSizeField.getText().trim());
-            if(size < 1) throw new BusinessException("Page size must be at least 1.");
-            return size;
-        }
-        catch(NumberFormatException e)
-        {
-            throw new BusinessException("Page size must be a valid integer >= 1.");
-        }
+        int size = GuiValidation.parseInt(pageSizeField.getText(), "Page size");
+        if(size < 1) throw new BusinessException("Page size must be at least 1.");
+        return size;
     }
 
     void act(String z)
@@ -133,14 +126,24 @@ public class MemberPanel extends JPanel
                 pageSize = newSize;
                 refresh();
             }
-            else if(z.equals("Add")) work(() -> s.add(new Member(null, name.getText(), email.getText(), null, null, null, status.getText())));
-            else if(z.equals("Update") && x != null) work(() -> s.update(new Member(x.memberId(), name.getText(), email.getText(), x.phone(), x.address(), x.joinDate(), status.getText())));
+            else if(z.equals("Add"))
+            {
+                String memberName = GuiValidation.requireNonBlank(name.getText(), "Member name");
+                String memberStatus = validateStatus(status.getText());
+                work(() -> s.add(new Member(null, memberName, email.getText(), null, null, null, memberStatus)));
+            }
+            else if(z.equals("Update") && x != null)
+            {
+                String memberName = GuiValidation.requireNonBlank(name.getText(), "Member name");
+                String memberStatus = validateStatus(status.getText());
+                work(() -> s.update(new Member(x.memberId(), memberName, email.getText(), x.phone(), x.address(), x.joinDate(), memberStatus)));
+            }
             else if(z.equals("Delete") && x != null) work(() -> s.delete(x.memberId()));
             else if(z.equals("Find by ID"))
             {
                 String input = JOptionPane.showInputDialog(this, "Member ID");
                 if(input == null) return;
-                long searchId = Long.parseLong(input.trim());
+                long searchId = GuiValidation.parseLong(input, "Member ID");
                 setPaginationEnabled(false);
                 new SwingWorker<Member, Void>()
                 {
@@ -168,6 +171,16 @@ public class MemberPanel extends JPanel
         {
             GuiErrors.show(this, e);
         }
+    }
+
+    String validateStatus(String raw)
+    {
+        String value = GuiValidation.requireNonBlank(raw, "Status").toUpperCase();
+        if(!value.equals("ACTIVE") && !value.equals("INACTIVE"))
+        {
+            throw new BusinessException("Member status must be ACTIVE or INACTIVE.");
+        }
+        return value;
     }
 
     void work(Runnable r)

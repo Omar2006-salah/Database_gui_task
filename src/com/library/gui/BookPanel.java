@@ -133,16 +133,21 @@ public class BookPanel extends JPanel
 
     int readPageSize()
     {
-        try
-        {
-            int size = Integer.parseInt(pageSizeField.getText().trim());
-            if(size < 1) throw new BusinessException("Page size must be at least 1.");
-            return size;
-        }
-        catch(NumberFormatException e)
-        {
-            throw new BusinessException("Page size must be a valid integer >= 1.");
-        }
+        int size = GuiValidation.parseInt(pageSizeField.getText(), "Page size");
+        if(size < 1) throw new BusinessException("Page size must be at least 1.");
+        return size;
+    }
+
+    Book parseBookFromForm(String bookIsbn)
+    {
+        String validIsbn = GuiValidation.requireNonBlank(bookIsbn, "ISBN");
+        String validTitle = GuiValidation.requireNonBlank(title.getText(), "Book title");
+        long authorId = GuiValidation.parseLong(id(author), "Author");
+        long categoryId = GuiValidation.parseLong(id(category), "Category");
+        LocalDate publishDate = GuiValidation.parseOptionalDate(date.getText(), "Publish date");
+        BigDecimal bookPrice = GuiValidation.parseOptionalBigDecimal(price.getText(), "Price");
+        int availableCopies = GuiValidation.parseInt(copies.getText(), "Available copies");
+        return new Book(validIsbn, validTitle, authorId, categoryId, publishDate, bookPrice, availableCopies);
     }
 
     void act(String z)
@@ -167,10 +172,23 @@ public class BookPanel extends JPanel
                 pageSize = newSize;
                 refresh();
             }
-            else if(z.equals("Add")) work(() -> s.add(new Book(isbn.getText(), title.getText(), Long.parseLong(id(author)), Long.parseLong(id(category)), date.getText().isBlank() ? null : LocalDate.parse(date.getText()), price.getText().isBlank() ? null : new BigDecimal(price.getText()), Integer.parseInt(copies.getText()))));
-            else if(z.equals("Update") && x != null) work(() -> s.update(new Book(x.isbn(), title.getText(), Long.parseLong(id(author)), Long.parseLong(id(category)), date.getText().isBlank() ? null : LocalDate.parse(date.getText()), price.getText().isBlank() ? null : new BigDecimal(price.getText()), Integer.parseInt(copies.getText()))));
+            else if(z.equals("Add"))
+            {
+                Book book = parseBookFromForm(isbn.getText());
+                work(() -> s.add(book));
+            }
+            else if(z.equals("Update") && x != null)
+            {
+                Book book = parseBookFromForm(x.isbn());
+                work(() -> s.update(book));
+            }
             else if(z.equals("Delete") && x != null) work(() -> s.deleteByIsbn(x.isbn()));
-            else if(z.equals("Add copies") && x != null) work(() -> s.addCopies(x.isbn(), Integer.parseInt(copies.getText())));
+            else if(z.equals("Add copies") && x != null)
+            {
+                int amount = GuiValidation.parseInt(copies.getText(), "Copies to add");
+                if(amount <= 0) throw new BusinessException("Copies to add must be > 0.");
+                work(() -> s.addCopies(x.isbn(), amount));
+            }
             else if(z.equals("Find by ID"))
             {
                 String searchIsbn = isbn.getText().trim();
@@ -178,7 +196,7 @@ public class BookPanel extends JPanel
                 {
                     String input = JOptionPane.showInputDialog(this, "Book ISBN");
                     if(input == null) return;
-                    searchIsbn = input.trim();
+                    searchIsbn = GuiValidation.requireNonBlank(input, "ISBN");
                 }
                 final String targetIsbn = searchIsbn;
                 setPaginationEnabled(false);
