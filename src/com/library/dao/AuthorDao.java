@@ -19,8 +19,8 @@ public class AuthorDao {
         String sql = "INSERT INTO AUTHORS (AUTHOR_NAME, COUNTRY, BIRTH_DATE) VALUES (?, ?, ?)";
         try (Connection con = DbConnection.get();
              PreparedStatement ps = con.prepareStatement(sql, new String[]{"AUTHOR_ID"})) {
-            ps.setString(1, author.authorName());
-            ps.setString(2, author.country());
+            ps.setString(1, author.authorName().trim());
+            setOptionalString(ps, 2, author.country());
             if (author.birthDate() != null) {
                 ps.setDate(3, Date.valueOf(author.birthDate()));
             } else {
@@ -67,8 +67,8 @@ public class AuthorDao {
         String sql = "UPDATE AUTHORS SET AUTHOR_NAME = ?, COUNTRY = ?, BIRTH_DATE = ? WHERE AUTHOR_ID = ?";
         try (Connection con = DbConnection.get();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, author.authorName());
-            ps.setString(2, author.country());
+            ps.setString(1, author.authorName().trim());
+            setOptionalString(ps, 2, author.country());
             if (author.birthDate() != null) {
                 ps.setDate(3, Date.valueOf(author.birthDate()));
             } else {
@@ -85,6 +85,14 @@ public class AuthorDao {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setLong(1, authorId);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    private void setOptionalString(PreparedStatement ps, int index, String value) throws SQLException {
+        if (value == null || value.isBlank()) {
+            ps.setNull(index, Types.VARCHAR);
+        } else {
+            ps.setString(index, value.trim());
         }
     }
 
