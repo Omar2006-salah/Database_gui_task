@@ -380,6 +380,8 @@ public class LibraryService {
             } catch (SQLException e) {
                 rollbackQuietly(con);
                 throw SqlExceptionTranslator.translate(e);
+            } finally {
+                restoreAutoCommitQuietly(con);
             }
         } catch (SQLException e) {
             throw SqlExceptionTranslator.translate(e);
@@ -413,6 +415,8 @@ public class LibraryService {
             } catch (SQLException e) {
                 rollbackQuietly(con);
                 throw SqlExceptionTranslator.translate(e);
+            } finally {
+                restoreAutoCommitQuietly(con);
             }
         } catch (SQLException e) {
             throw SqlExceptionTranslator.translate(e);
@@ -450,6 +454,13 @@ public class LibraryService {
     private void rollbackQuietly(Connection con) {
         try {
             con.rollback();
+        } catch (SQLException ignored) {
+        }
+    }
+
+    private void restoreAutoCommitQuietly(Connection con) {
+        try {
+            con.setAutoCommit(true);
         } catch (SQLException ignored) {
         }
     }

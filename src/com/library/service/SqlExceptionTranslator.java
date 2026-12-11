@@ -16,7 +16,8 @@ final class SqlExceptionTranslator {
             case 1 -> new BusinessException("A record with the same value already exists (email or ISBN).", e);
             case 2291 -> new BusinessException("The referenced author/category/book/member does not exist.", e);
             case 2292, 2266 -> new BusinessException("Cannot delete: this record is linked to other data.", e);
-            default -> new DataAccessException("Database error occurred. Please try again.", e);
+            default -> new DataAccessException(
+                    "Unable to complete the database operation. Please check your input or database connection and try again.", e);
         };
     }
 }
