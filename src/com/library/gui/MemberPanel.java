@@ -8,6 +8,7 @@ import java.util.List;
 
 public class MemberPanel extends JPanel
 {
+    static final int PAGE_SIZE = 10;
     final MemberService s = new MemberService();
     final JTextField id = new JTextField(), name = new JTextField(), email = new JTextField(), status = new JTextField("ACTIVE");
     final DefaultTableModel m = new DefaultTableModel(new Object[]
@@ -16,6 +17,10 @@ public class MemberPanel extends JPanel
     }
     , 0);
     final JTable t = new JTable(m);
+    final JLabel pageLabel = new JLabel("Page 1 of 1");
+    final JButton back = new JButton("Back"), next = new JButton("Next");
+    List<Member> rows = List.of();
+    int page;
     Member x;
     public MemberPanel()
     {
@@ -43,6 +48,9 @@ public class MemberPanel extends JPanel
             b.add(q);
             q.addActionListener(e -> act(z));
         }
+        b.add(back); b.add(pageLabel); b.add(next);
+        back.addActionListener(e -> { if(page > 0) { page--; render(); } });
+        next.addActionListener(e -> { if(page + 1 < pageCount()) { page++; render(); } });
         add(f, BorderLayout.NORTH);
         t.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         JScrollPane scroll = new JScrollPane(t);
@@ -53,7 +61,7 @@ public class MemberPanel extends JPanel
         {
             if(!e.getValueIsAdjusting() && t.getSelectedRow() >= 0)
             {
-                x = s.findAll().get(t.getSelectedRow());
+                x = rows.get(page * PAGE_SIZE + t.convertRowIndexToModel(t.getSelectedRow()));
                 fill();
             }
         }
@@ -115,6 +123,7 @@ public class MemberPanel extends JPanel
 
     void work(Runnable r)
     {
+        setPaginationEnabled(false);
         new SwingWorker < Void, Void > ()
         {
             protected Void doInBackground()
@@ -132,6 +141,7 @@ public class MemberPanel extends JPanel
                 catch(Exception e)
                 {
                     GuiErrors.show(MemberPanel.this, e);
+                    setPaginationEnabled(true);
                 }
             }
         }
@@ -140,6 +150,7 @@ public class MemberPanel extends JPanel
 
     public void refresh()
     {
+        setPaginationEnabled(false);
         new SwingWorker < List < Member >, Void > ()
         {
             protected List < Member > doInBackground()
@@ -150,19 +161,26 @@ public class MemberPanel extends JPanel
             {
                 try
                 {
-                    m.setRowCount(0);
-                    for(Member a : get()) m.addRow(new Object[]
-                    {
-                        a.memberId(), a.memberName(), a.email(), a.status()
-                    }
-                    );
+                    rows = get();
+                    render();
                 }
                 catch(Exception e)
                 {
                     GuiErrors.show(MemberPanel.this, e);
+                    setPaginationEnabled(true);
                 }
             }
         }
         .execute();
     }
+
+    int pageCount() { return Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE); }
+    void render()
+    {
+        page = Math.max(0, Math.min(page, pageCount() - 1)); m.setRowCount(0);
+        int from = page * PAGE_SIZE, to = Math.min(from + PAGE_SIZE, rows.size());
+        for(int i = from; i < to; i++) { Member a = rows.get(i); m.addRow(new Object[] { a.memberId(), a.memberName(), a.email(), a.status() }); }
+        pageLabel.setText("Page " + (page + 1) + " of " + pageCount()); setPaginationEnabled(true);
+    }
+    void setPaginationEnabled(boolean enabled) { back.setEnabled(enabled && page > 0); next.setEnabled(enabled && page + 1 < pageCount()); }
 }

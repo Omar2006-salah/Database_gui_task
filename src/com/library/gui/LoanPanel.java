@@ -56,7 +56,7 @@ public class LoanPanel extends JPanel
         for (String z : new String[] { "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow", "Return", "Back", "Next" }) { JButton q = new JButton(z); buttons.put(z, q); p.add(q); q.addActionListener(e -> act(z)); }
         p.add(pageLabel);
         add(f, BorderLayout.NORTH); t.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS); t.setAutoCreateRowSorter(false); add(new JScrollPane(t), BorderLayout.CENTER); add(p, BorderLayout.SOUTH);
-        t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) { int row = t.getSelectedRow(); selected = row < 0 ? null : loans.get(page * PAGE_SIZE + row); if (selected != null) fill(selected); updateButtonState(); } });
+        t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) { int row = t.getSelectedRow(); selected = row < 0 ? null : loans.get(page * PAGE_SIZE + t.convertRowIndexToModel(row)); if (selected != null) fill(selected); updateButtonState(); } });
         DocumentListener dueListener = new DocumentListener() { public void insertUpdate(DocumentEvent e) { computeDue(); } public void removeUpdate(DocumentEvent e) { computeDue(); } public void changedUpdate(DocumentEvent e) { computeDue(); } };
         borrowDate.getDocument().addDocumentListener(dueListener); days.getDocument().addDocumentListener(dueListener);
         book.addActionListener(e -> updateButtonState()); member.addActionListener(e -> updateButtonState());

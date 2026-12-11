@@ -9,6 +9,7 @@ import java.util.List;
 
 public class AuthorPanel extends JPanel
 {
+    static final int PAGE_SIZE = 10;
     final AuthorService s = new AuthorService();
     final JTextField id = new JTextField(), name = new JTextField(), country = new JTextField(), date = new JTextField();
     final DefaultTableModel model = new DefaultTableModel(new Object[]
@@ -17,6 +18,10 @@ public class AuthorPanel extends JPanel
     }
     , 0);
     final JTable table = new JTable(model);
+    final JLabel pageLabel = new JLabel("Page 1 of 1");
+    final JButton back = new JButton("Back"), next = new JButton("Next");
+    List<Author> rows = List.of();
+    int page;
     Author loaded;
     public AuthorPanel()
     {
@@ -50,6 +55,11 @@ public class AuthorPanel extends JPanel
             b.add(q);
             q.addActionListener(e -> act(x));
         }
+        b.add(back);
+        b.add(pageLabel);
+        b.add(next);
+        back.addActionListener(e -> { if(page > 0) { page--; render(); } });
+        next.addActionListener(e -> { if(page + 1 < pageCount()) { page++; render(); } });
         add(f, BorderLayout.NORTH);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         JScrollPane scroll = new JScrollPane(table);
@@ -60,7 +70,7 @@ public class AuthorPanel extends JPanel
         {
             if(!e.getValueIsAdjusting() && table.getSelectedRow() >= 0)
             {
-                loaded = s.findAll().get(table.getSelectedRow());
+                loaded = rows.get(page * PAGE_SIZE + table.convertRowIndexToModel(table.getSelectedRow()));
                 fill();
             }
         }
@@ -142,6 +152,7 @@ public class AuthorPanel extends JPanel
 
     void work(Runnable r)
     {
+        setPaginationEnabled(false);
         new SwingWorker < Void, Void > ()
         {
             protected Void doInBackground()
@@ -159,6 +170,7 @@ public class AuthorPanel extends JPanel
                 catch(Exception e)
                 {
                     GuiErrors.show(AuthorPanel.this, e);
+                    setPaginationEnabled(true);
                 }
             }
         }
@@ -167,6 +179,7 @@ public class AuthorPanel extends JPanel
 
     public void refresh()
     {
+        setPaginationEnabled(false);
         new SwingWorker < List < Author >, Void > ()
         {
             protected List < Author > doInBackground()
@@ -177,19 +190,28 @@ public class AuthorPanel extends JPanel
             {
                 try
                 {
-                    model.setRowCount(0);
-                    for(Author a : get()) model.addRow(new Object[]
-                    {
-                        a.authorId(), a.authorName(), a.country(), a.birthDate()
-                    }
-                    );
+                    rows = get();
+                    render();
                 }
                 catch(Exception e)
                 {
                     GuiErrors.show(AuthorPanel.this, e);
+                    setPaginationEnabled(true);
                 }
             }
         }
         .execute();
     }
+
+    int pageCount() { return Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE); }
+    void render()
+    {
+        page = Math.max(0, Math.min(page, pageCount() - 1));
+        model.setRowCount(0);
+        int from = page * PAGE_SIZE, to = Math.min(from + PAGE_SIZE, rows.size());
+        for(int i = from; i < to; i++) { Author a = rows.get(i); model.addRow(new Object[] { a.authorId(), a.authorName(), a.country(), a.birthDate() }); }
+        pageLabel.setText("Page " + (page + 1) + " of " + pageCount());
+        setPaginationEnabled(true);
+    }
+    void setPaginationEnabled(boolean enabled) { back.setEnabled(enabled && page > 0); next.setEnabled(enabled && page + 1 < pageCount()); }
 }
