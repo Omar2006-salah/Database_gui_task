@@ -15,18 +15,16 @@ javac --release 17 -cp ojdbc11-23.9.0.25.07.jar -d out $(find src -name "*.java"
 java -cp "out:ojdbc11-23.9.0.25.07.jar" com.library.Main
 ```
 
-To enable debug logging of technical SQL/ORA details to `stderr`:
-
-```bash
-java -Ddebug=true -cp "out:ojdbc11-23.9.0.25.07.jar" com.library.Main
-```
+To enable debug logging of technical SQL/ORA details to `stderr`, set `Main.DEBUG = true` and recompile.
 
 ## Acceptance Checks
 
-1. Add an author, list authors, update that author, delete it. Deleting an author linked to books shows a friendly "linked" message without crashing.
-2. Add a book with a valid author and category ID. Adding one with an invalid author ID shows a friendly message.
-3. Add a member with an email without `@` is rejected with a friendly message.
-4. Borrow a book for an `ACTIVE` member with no open loan: succeeds and decrements `AVAILABLE_COPIES`.
-5. Borrow for a member who already has an open loan: rejected with a friendly message.
-6. Return the loan: sets `RETURN_DATE` and increments `AVAILABLE_COPIES`.
-7. Invalid menu input (letters, out-of-range numbers, empty input) re-prompts without crashing.
+1. Add author `"omar"`, country `"eygypt"`, empty birth date: succeeds and prints the generated ID (not NULL, no error).
+2. Add author with a birth date in `YYYY-MM-DD`: stored correctly.
+3. Add author with empty country and empty birth date: succeeds, stores `NULL`.
+4. List, find by ID, update, and delete an author. Deleting an author linked to books shows the "linked" message.
+5. Add a book with a valid author and category: succeeds. With an invalid author ID: friendly "does not exist" message.
+6. Add a member with an email without `@`: rejected with a friendly message.
+7. Borrow for an `ACTIVE` member with no open loan: succeeds, `AVAILABLE_COPIES` decreases. Borrow again for the same member: rejected.
+8. Return the loan: `RETURN_DATE` set, `AVAILABLE_COPIES` increases.
+9. Invalid menu input (letters, out-of-range numbers, empty input) never crashes the app.
