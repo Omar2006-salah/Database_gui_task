@@ -69,6 +69,37 @@ public class CategoryDao
         return list;
     }
 
+    public List < Category > findAll(int limit, int offset) throws SQLException
+    {
+        String sql = "SELECT CATEGORY_ID, CATEGORY_NAME, DESCRIPTION FROM CATEGORIES ORDER BY CATEGORY_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        List < Category > list = new ArrayList < > ();
+        try(Connection con = DbConnection.get();
+        PreparedStatement ps = con.prepareStatement(sql))
+        {
+            ps.setInt(1, offset);
+            ps.setInt(2, limit);
+            try(ResultSet rs = ps.executeQuery())
+            {
+                while(rs.next())
+                {
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public int countAll() throws SQLException
+    {
+        String sql = "SELECT COUNT(*) FROM CATEGORIES";
+        try(Connection con = DbConnection.get();
+        PreparedStatement ps = con.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery())
+        {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
     public boolean update(Category category) throws SQLException
     {
         String sql = "UPDATE CATEGORIES SET CATEGORY_NAME = ?, DESCRIPTION = ? WHERE CATEGORY_ID = ?";

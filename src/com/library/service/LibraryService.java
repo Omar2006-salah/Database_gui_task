@@ -53,6 +53,31 @@ public class LibraryService
         }
     }
 
+    public List < Author > listAuthors(int limit, int offset)
+    {
+        validatePage(limit, offset);
+        try
+        {
+            return authors.findAll(limit, offset);
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public int countAuthors()
+    {
+        try
+        {
+            return authors.countAll();
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
     public void updateAuthor(Author a)
     {
         if(a.authorId() == null) throw new BusinessException("Author ID is required.");
@@ -116,6 +141,31 @@ public class LibraryService
         }
     }
 
+    public List < Category > listCategories(int limit, int offset)
+    {
+        validatePage(limit, offset);
+        try
+        {
+            return categories.findAll(limit, offset);
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public int countCategories()
+    {
+        try
+        {
+            return categories.countAll();
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
     public void updateCategory(Category c)
     {
         if(c.categoryId() == null) throw new BusinessException("Category ID is required.");
@@ -172,6 +222,31 @@ public class LibraryService
         try
         {
             return books.findAll();
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public List < Book > listBooks(int limit, int offset)
+    {
+        validatePage(limit, offset);
+        try
+        {
+            return books.findAll(limit, offset);
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public int countBooks()
+    {
+        try
+        {
+            return books.countAll();
         }
         catch(SQLException e)
         {
@@ -264,6 +339,31 @@ public class LibraryService
         try
         {
             return members.findAll();
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public List < Member > listMembers(int limit, int offset)
+    {
+        validatePage(limit, offset);
+        try
+        {
+            return members.findAll(limit, offset);
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public int countMembers()
+    {
+        try
+        {
+            return members.countAll();
         }
         catch(SQLException e)
         {
@@ -400,6 +500,31 @@ public class LibraryService
         }
     }
 
+    public List < Loan > listLoans(int limit, int offset)
+    {
+        validatePage(limit, offset);
+        try
+        {
+            return loans.findAll(limit, offset);
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
+    public int countLoans()
+    {
+        try
+        {
+            return loans.countAll();
+        }
+        catch(SQLException e)
+        {
+            throw SqlExceptionTranslator.translate(e);
+        }
+    }
+
     public void updateLoan(Loan l)
     {
         try
@@ -427,6 +552,12 @@ public class LibraryService
     public String computeLoanStatus(Loan l)
     {
         return l.returnDate() != null ? "RETURNED" : l.dueDate().isBefore(LocalDate.now()) ? "OVERDUE" : "BORROWED";
+    }
+
+    private void validatePage(int limit, int offset)
+    {
+        if(limit < 1) throw new BusinessException("Page size must be at least 1.");
+        if(offset < 0) throw new BusinessException("Offset must be >= 0.");
     }
 
     private void rollback(Connection c)

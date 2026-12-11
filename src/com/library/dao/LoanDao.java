@@ -69,6 +69,33 @@ public class LoanDao
         return x;
     }
 
+    public List < Loan > findAll(int limit, int offset) throws SQLException
+    {
+        List < Loan > x = new ArrayList < > ();
+        String sql = "SELECT " + COLUMNS + " FROM LOANS ORDER BY LOAN_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        try(Connection c = DbConnection.get();
+        PreparedStatement p = c.prepareStatement(sql))
+        {
+            p.setInt(1, offset);
+            p.setInt(2, limit);
+            try(ResultSet r = p.executeQuery())
+            {
+                while(r.next()) x.add(map(r));
+            }
+        }
+        return x;
+    }
+
+    public int countAll() throws SQLException
+    {
+        try(Connection c = DbConnection.get();
+        PreparedStatement p = c.prepareStatement("SELECT COUNT(*) FROM LOANS");
+        ResultSet r = p.executeQuery())
+        {
+            return r.next() ? r.getInt(1) : 0;
+        }
+    }
+
     public boolean update(Loan l) throws SQLException
     {
         try(Connection c = DbConnection.get();

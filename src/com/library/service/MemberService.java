@@ -20,6 +20,16 @@ public class MemberService
         return s.listMembers();
     }
 
+    public List < Member > findAll(int limit, int offset)
+    {
+        return s.listMembers(limit, offset);
+    }
+
+    public int countAll()
+    {
+        return s.countMembers();
+    }
+
     public void update(Member m)
     {
         s.updateMember(m);

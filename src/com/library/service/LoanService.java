@@ -25,6 +25,16 @@ public class LoanService
         return service.listLoans();
     }
 
+    public List < Loan > findAll(int limit, int offset)
+    {
+        return service.listLoans(limit, offset);
+    }
+
+    public int countAll()
+    {
+        return service.countLoans();
+    }
+
     public void update(Loan loan)
     {
         service.updateLoan(loan);

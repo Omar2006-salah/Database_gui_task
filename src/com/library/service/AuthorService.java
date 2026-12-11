@@ -20,6 +20,16 @@ public class AuthorService
         return s.listAuthors();
     }
 
+    public List < Author > findAll(int limit, int offset)
+    {
+        return s.listAuthors(limit, offset);
+    }
+
+    public int countAll()
+    {
+        return s.countAuthors();
+    }
+
     public void update(Author a)
     {
         s.updateAuthor(a);
