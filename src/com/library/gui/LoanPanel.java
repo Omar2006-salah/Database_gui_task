@@ -26,14 +26,17 @@ public class LoanPanel extends JPanel
     {
         books = b;
         setLayout(new BorderLayout());
-        JPanel f = new JPanel(new GridLayout(1, 6));
-        f.add(new JLabel("Book"));
-        f.add(book);
-        f.add(new JLabel("Member"));
-        f.add(member);
-        f.add(new JLabel("Loan days"));
-        f.add(days);
-        JPanel p = new JPanel();
+        JPanel f = new JPanel(new GridBagLayout());
+        String[] labels = { "Book", "Member", "Loan days" };
+        Component[] fields = { book, member, days };
+        for(int i = 0; i < fields.length; i++)
+        {
+            JLabel label = new JLabel(labels[i]);
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            f.add(label, formConstraints(i, 0, false));
+            f.add(fields[i], formConstraints(i, 1, true));
+        }
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.CENTER));
         for(String z : new String[]
         {
             "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow", "Return"
@@ -45,7 +48,9 @@ public class LoanPanel extends JPanel
             q.addActionListener(e -> act(z));
         }
         add(f, BorderLayout.NORTH);
-        add(new JScrollPane(t), BorderLayout.CENTER);
+        t.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+        JScrollPane scroll = new JScrollPane(t);
+        add(scroll, BorderLayout.CENTER);
         add(p, BorderLayout.SOUTH);
         t.getSelectionModel().addListSelectionListener(e ->
         {
@@ -53,6 +58,21 @@ public class LoanPanel extends JPanel
         }
         );
         refresh();
+    }
+
+    GridBagConstraints formConstraints(int row, int column, boolean field)
+    {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = column;
+        c.gridy = row;
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        if(field)
+        {
+            c.fill = GridBagConstraints.HORIZONTAL;
+            c.weightx = 1.0;
+        }
+        return c;
     }
 
     String val(JComboBox < String > c)

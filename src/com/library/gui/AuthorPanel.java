@@ -34,10 +34,12 @@ public class AuthorPanel extends JPanel
         ;
         for(int i = 0; i < 4; i++)
         {
-            f.add(new JLabel(labels[i]), g(i, 0));
-            f.add(fs[i], g(i, 1));
+            JLabel label = new JLabel(labels[i]);
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            f.add(label, g(i, 0, false));
+            f.add(fs[i], g(i, 1, true));
         }
-        JPanel b = new JPanel();
+        JPanel b = new JPanel(new FlowLayout(FlowLayout.CENTER));
         for(String x : new String[]
         {
             "New", "Add", "Update", "Delete", "Refresh", "Find by ID"
@@ -49,7 +51,9 @@ public class AuthorPanel extends JPanel
             q.addActionListener(e -> act(x));
         }
         add(f, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+        JScrollPane scroll = new JScrollPane(table);
+        add(scroll, BorderLayout.CENTER);
         add(b, BorderLayout.SOUTH);
         id.setEditable(false);
         table.getSelectionModel().addListSelectionListener(e ->
@@ -64,12 +68,18 @@ public class AuthorPanel extends JPanel
         refresh();
     }
 
-    GridBagConstraints g(int x, int y)
+    GridBagConstraints g(int row, int column, boolean field)
     {
         GridBagConstraints c = new GridBagConstraints();
-        c.gridx = x * 2 + y;
-        c.gridy = 0;
-        c.insets = new Insets(3, 3, 3, 3);
+        c.gridx = column;
+        c.gridy = row;
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        if(field)
+        {
+            c.fill = GridBagConstraints.HORIZONTAL;
+            c.weightx = 1.0;
+        }
         return c;
     }
 

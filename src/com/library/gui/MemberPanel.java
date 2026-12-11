@@ -20,17 +20,19 @@ public class MemberPanel extends JPanel
     public MemberPanel()
     {
         setLayout(new BorderLayout());
-        JPanel f = new JPanel(new GridLayout(1, 8));
-        for(Object z : new Object[]
+        JPanel f = new JPanel(new GridBagLayout());
+        Object[][] fields =
         {
-            "ID", id, "Name", name, "Email", email, "Status", status
-        }
-        )
+            { "ID", id }, { "Name", name }, { "Email", email }, { "Status", status }
+        };
+        for(int i = 0; i < fields.length; i++)
         {
-            if(z instanceof String) f.add(new JLabel((String) z));
-            else f.add((JTextField) z);
+            JLabel label = new JLabel((String) fields[i][0]);
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            f.add(label, formConstraints(i, 0, false));
+            f.add((JTextField) fields[i][1], formConstraints(i, 1, true));
         }
-        JPanel b = new JPanel();
+        JPanel b = new JPanel(new FlowLayout(FlowLayout.CENTER));
         for(String z : new String[]
         {
             "New", "Add", "Update", "Delete", "Refresh", "Find by ID"
@@ -42,7 +44,9 @@ public class MemberPanel extends JPanel
             q.addActionListener(e -> act(z));
         }
         add(f, BorderLayout.NORTH);
-        add(new JScrollPane(t), BorderLayout.CENTER);
+        t.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+        JScrollPane scroll = new JScrollPane(t);
+        add(scroll, BorderLayout.CENTER);
         add(b, BorderLayout.SOUTH);
         id.setEditable(false);
         t.getSelectionModel().addListSelectionListener(e ->
@@ -55,6 +59,21 @@ public class MemberPanel extends JPanel
         }
         );
         refresh();
+    }
+
+    GridBagConstraints formConstraints(int row, int column, boolean field)
+    {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = column;
+        c.gridy = row;
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        if(field)
+        {
+            c.fill = GridBagConstraints.HORIZONTAL;
+            c.weightx = 1.0;
+        }
+        return c;
     }
 
     void fill()

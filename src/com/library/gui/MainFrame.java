@@ -9,7 +9,7 @@ public class MainFrame extends JFrame
     {
         super("Library Management");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1100, 700);
+        setSize(1000, 600);
         setLocationRelativeTo(null);
         AuthorPanel a = new AuthorPanel();
         BookPanel b = new BookPanel();

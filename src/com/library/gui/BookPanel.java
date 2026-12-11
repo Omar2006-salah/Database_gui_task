@@ -25,17 +25,20 @@ public class BookPanel extends JPanel
     public BookPanel()
     {
         setLayout(new BorderLayout());
-        JPanel f = new JPanel(new GridLayout(2, 10));
-        for(Object z : new Object[]
+        JPanel f = new JPanel(new GridBagLayout());
+        Object[][] fields =
         {
-            "ISBN", isbn, "Title", title, "Author", author, "Category", category, "Date", date, "Price", price, "Available", copies
-        }
-        )
+            { "ISBN", isbn }, { "Title", title }, { "Author", author }, { "Category", category },
+            { "Date", date }, { "Price", price }, { "Available", copies }
+        };
+        for(int i = 0; i < fields.length; i++)
         {
-            if(z instanceof String) f.add(new JLabel((String) z));
-            else f.add((Component) z);
+            JLabel label = new JLabel((String) fields[i][0]);
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            f.add(label, formConstraints(i, 0, false));
+            f.add((Component) fields[i][1], formConstraints(i, 1, true));
         }
-        JPanel b = new JPanel();
+        JPanel b = new JPanel(new FlowLayout(FlowLayout.CENTER));
         for(String z : new String[]
         {
             "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Add copies"
@@ -47,7 +50,9 @@ public class BookPanel extends JPanel
             q.addActionListener(e -> act(z));
         }
         add(f, BorderLayout.NORTH);
-        add(new JScrollPane(t), BorderLayout.CENTER);
+        t.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+        JScrollPane scroll = new JScrollPane(t);
+        add(scroll, BorderLayout.CENTER);
         add(b, BorderLayout.SOUTH);
         t.getSelectionModel().addListSelectionListener(e ->
         {
@@ -59,6 +64,21 @@ public class BookPanel extends JPanel
         }
         );
         refresh();
+    }
+
+    GridBagConstraints formConstraints(int row, int column, boolean field)
+    {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = column;
+        c.gridy = row;
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        if(field)
+        {
+            c.fill = GridBagConstraints.HORIZONTAL;
+            c.weightx = 1.0;
+        }
+        return c;
     }
 
     void fill()
