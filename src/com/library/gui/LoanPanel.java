@@ -80,7 +80,7 @@ public class LoanPanel extends JPanel
     }
 
     void startNew()
-    { selected = null; newMode = true; t.clearSelection(); loanId.setText(""); borrowDate.setText(format(LocalDate.now())); days.setText("14"); returnDate.setText(""); dueDate.setEditable(false); computeDue(); updateButtonState(); }
+    { selected = null; newMode = true; t.clearSelection(); loanId.setText(""); book.setSelectedIndex(-1); member.setSelectedIndex(-1); borrowDate.setText(format(LocalDate.now())); days.setText("14"); returnDate.setText(""); dueDate.setEditable(false); computeDue(); updateButtonState(); }
 
     void fill(Loan l)
     { newMode = false; loanId.setText(String.valueOf(l.loanId())); select(book, l.bookIsbn()); select(member, String.valueOf(l.memberId())); borrowDate.setText(format(l.borrowDate())); dueDate.setText(format(l.dueDate())); returnDate.setText(format(l.returnDate())); days.setText(l.borrowDate() == null || l.dueDate() == null ? "" : String.valueOf(java.time.temporal.ChronoUnit.DAYS.between(l.borrowDate(), l.dueDate()))); dueDate.setEditable(true); updateButtonState(); }
