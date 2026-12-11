@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 public record Loan(
         Long loanId,
-        Long bookId,
+        String bookIsbn,
         Long memberId,
         LocalDate borrowDate,
         LocalDate dueDate,
