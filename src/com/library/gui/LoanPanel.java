@@ -26,7 +26,6 @@ import java.util.function.Consumer;
 
 public class LoanPanel extends JPanel
 {
-    private static final int PAGE_SIZE = 10;
     private static final int LOAN_DAYS = 14;
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
@@ -39,6 +38,7 @@ public class LoanPanel extends JPanel
     final JTextField borrowDate = new JTextField();
     final JTextField dueDate = new JTextField();
     final JTextField returnDate = new JTextField();
+    final JTextField pageSizeField = new JTextField("10", 4);
     final JComboBox<String> book = new JComboBox<>();
     final JComboBox<String> member = new JComboBox<>();
 
@@ -60,8 +60,15 @@ public class LoanPanel extends JPanel
     List<Loan> loans = new ArrayList<>();
     Loan selected;
     int page;
+    int pageSize = 10;
+    int totalCount;
     boolean busy;
     boolean rendering;
+
+    public LoanPanel()
+    {
+        this(null);
+    }
 
     public LoanPanel(BookPanel b)
     {
@@ -81,11 +88,17 @@ public class LoanPanel extends JPanel
         loanId.setEditable(false);
 
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        String[] actions = { "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow" , "Back", "Next" };
+        String[] actions = { "New", "Add", "Update", "Delete", "Refresh", "Find by ID", "Borrow", "Back", "Next" };
         for (String z : actions)
         {
             JButton q = new JButton(z);
             buttons.put(z, q);
+            if (z.equals("Back"))
+            {
+                bar.add(new JLabel("Page Size:"));
+                bar.add(pageSizeField);
+                pageSizeField.addActionListener(e -> act("Refresh"));
+            }
             bar.add(q);
             q.addActionListener(e -> act(z));
         }
@@ -102,7 +115,7 @@ public class LoanPanel extends JPanel
         {
             if (e.getValueIsAdjusting() || rendering) return;
             int row = t.getSelectedRow();
-            selected = row < 0 ? null : loans.get(page * PAGE_SIZE + t.convertRowIndexToModel(row));
+            selected = row < 0 ? null : loans.get(t.convertRowIndexToModel(row));
             if (selected != null) fill(selected);
             updateButtonState();
         });
@@ -134,6 +147,20 @@ public class LoanPanel extends JPanel
 
     // ---------- actions ----------
 
+    int readPageSize()
+    {
+        try
+        {
+            int size = Integer.parseInt(pageSizeField.getText().trim());
+            if (size < 1) throw new BusinessException("Page size must be at least 1.");
+            return size;
+        }
+        catch (NumberFormatException e)
+        {
+            throw new BusinessException("Page size must be a valid integer >= 1.");
+        }
+    }
+
     void act(String z)
     {
         if (busy && !z.equals("New")) return;
@@ -144,6 +171,9 @@ public class LoanPanel extends JPanel
                 case "New" -> startNew();
                 case "Refresh" ->
                 {
+                    int newSize = readPageSize();
+                    if (newSize != pageSize) page = 0;
+                    pageSize = newSize;
                     setBusy(true);
                     refresh(() -> setBusy(false));
                 }
@@ -157,7 +187,8 @@ public class LoanPanel extends JPanel
                     if (page > 0)
                     {
                         page--;
-                        render();
+                        setBusy(true);
+                        refresh(() -> setBusy(false));
                     }
                 }
                 case "Next" ->
@@ -165,7 +196,8 @@ public class LoanPanel extends JPanel
                     if (page + 1 < pageCount())
                     {
                         page++;
-                        render();
+                        setBusy(true);
+                        refresh(() -> setBusy(false));
                     }
                 }
                 default -> { }
@@ -397,13 +429,13 @@ public class LoanPanel extends JPanel
             if (Objects.equals(loans.get(i).loanId(), target.loanId()))
             {
                 selected = loans.get(i);
-                page = i / PAGE_SIZE;
                 render();
                 fill(selected);
                 return;
             }
         }
-        info("Loan not found.");
+        selected = target;
+        fill(selected);
     }
 
     // ---------- workers ----------
@@ -427,7 +459,7 @@ public class LoanPanel extends JPanel
                 {
                     T result = get();
                     success.accept(result);
-                    if (refreshBooks) books.refresh();
+                    if (refreshBooks && books != null) books.refresh();
                     refresh(() -> setBusy(false));
                 }
                 catch (ExecutionException e)
@@ -448,12 +480,26 @@ public class LoanPanel extends JPanel
 
     void refresh(Runnable finished)
     {
+        final int limit;
+        try
+        {
+            limit = readPageSize();
+            if (limit != pageSize) page = 0;
+            pageSize = limit;
+        }
+        catch (BusinessException e)
+        {
+            GuiErrors.show(this, e);
+            if (finished != null) finished.run();
+            return;
+        }
+        final int offset = page * limit;
         SwingWorker<RefreshData, Void> worker = new SwingWorker<RefreshData, Void>()
         {
             @Override
             protected RefreshData doInBackground()
             {
-                return new RefreshData(s.findAll(), bs.findAll(), ms.findAll());
+                return new RefreshData(s.findAll(limit, offset), s.countAll(), bs.findAll(), ms.findAll());
             }
 
             @Override
@@ -463,6 +509,13 @@ public class LoanPanel extends JPanel
                 try
                 {
                     RefreshData data = get();
+                    totalCount = data.totalCount();
+                    if (page >= pageCount())
+                    {
+                        page = Math.max(0, pageCount() - 1);
+                        refresh(finished);
+                        return;
+                    }
                     loans = data.loans();
                     fillCombos(data);
                     render();
@@ -517,15 +570,13 @@ public class LoanPanel extends JPanel
         Object keep = selected == null ? null : selected.loanId();
         int pages = pageCount();
         page = Math.max(0, Math.min(page, pages - 1));
-        int from = page * PAGE_SIZE;
-        int to = Math.min(from + PAGE_SIZE, loans.size());
 
         rendering = true;
         try
         {
             m.setRowCount(0);
             selected = null;
-            for (int i = from; i < to; i++)
+            for (int i = 0; i < loans.size(); i++)
             {
                 Loan l = loans.get(i);
                 m.addRow(new Object[] {
@@ -535,12 +586,12 @@ public class LoanPanel extends JPanel
             }
             if (keep != null)
             {
-                for (int i = from; i < to; i++)
+                for (int i = 0; i < loans.size(); i++)
                 {
                     if (Objects.equals(loans.get(i).loanId(), keep))
                     {
                         selected = loans.get(i);
-                        t.setRowSelectionInterval(i - from, i - from);
+                        t.setRowSelectionInterval(i, i);
                         break;
                     }
                 }
@@ -564,7 +615,7 @@ public class LoanPanel extends JPanel
 
     int pageCount()
     {
-        return Math.max(1, (loans.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+        return Math.max(1, (totalCount + pageSize - 1) / pageSize);
     }
 
     // ---------- state ----------
@@ -605,5 +656,5 @@ public class LoanPanel extends JPanel
         return e.getCause() instanceof Exception cause ? cause : e;
     }
 
-    record RefreshData(List<Loan> loans, List<Book> books, List<Member> members) {}
+    record RefreshData(List<Loan> loans, int totalCount, List<Book> books, List<Member> members) {}
 }
